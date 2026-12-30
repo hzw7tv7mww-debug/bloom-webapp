@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Для тебе 🌸</title>
+  <title>Для тебе 💕</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
@@ -17,14 +17,14 @@
     canvas { display: block; width: 100vw; height: 100vh; }
     .hud {
       position: fixed;
-      top: calc(env(safe-area-inset-top, 12px) + 14px);
+      top: calc(env(safe-area-inset-top, 12px) + 16px);
       left: 0; right: 0;
       display: flex;
       justify-content: center;
       pointer-events: none;
       font-size: clamp(18px, 5vw, 26px);
       letter-spacing: 0.04em;
-      text-shadow: 0 0 22px rgba(255, 90, 165, 0.75);
+      text-shadow: 0 0 22px rgba(255, 70, 145, 0.8);
       z-index: 2;
     }
     .cursor {
@@ -48,8 +48,8 @@
     const ctx = canvas.getContext('2d');
     const typedEl = document.getElementById('typed');
 
-    const PHRASE = 'для тебе: 🌸';
-    const STREAM = 'длятебе🌸';
+    const PHRASE = 'для тебе: 💕';
+    const STREAM = 'длятебе';
     const RAMPS = ' .:-=+*#%@';
 
     let W = 0, H = 0, dpr = 1;
@@ -64,53 +64,43 @@
     resize();
     window.addEventListener('resize', resize);
 
-    // Щільна 3D-модель троянди (спіральні пелюстки з підворотом країв)
-    const surfPoints = [];
-    const uSteps = 96;
-    const vSteps = 34;
+    // 3D-хмара точок у формі об'ємного серця
+    const pts = [];
+    const COUNT = 4200;
 
-    for (let iu = 0; iu < uSteps; iu++) {
-      const u = (iu / uSteps) * Math.PI * 2 * 3.2; // кілька витків спіралі
-      for (let iv = 0; iv < vSteps; iv++) {
-        const v = iv / (vSteps - 1); // 0 = центр, 1 = край пелюстки
-        const petalWave = Math.sin(u * 2.5) * 0.14 * v;
-        const r = (0.12 + 0.92 * v) * (0.82 + 0.28 * Math.cos(u * 3 + v * 2));
-        const theta = u + 0.35 * Math.sin(v * Math.PI);
+    for (let i = 0; i < COUNT; i++) {
+      const t = Math.random() * Math.PI * 2;
+      // Базовий контур серця
+      const hx = 16 * Math.pow(Math.sin(t), 3);
+      const hy = -(
+        13 * Math.cos(t) -
+        5 * Math.cos(2 * t) -
+        2 * Math.cos(3 * t) -
+        Math.cos(4 * t)
+      );
 
-        const x = r * Math.cos(theta);
-        const z = r * Math.sin(theta);
-        const cup = Math.pow(v, 1.35) * 0.95 - 0.35 * Math.sin(v * Math.PI);
-        const y = -(cup + petalWave - 0.28);
+      // Товщина по Z залежить від відстані до центру серця (випукла подушка)
+      const rFill = Math.pow(Math.random(), 0.32);
+      const zThick = 6.5 * Math.sqrt(Math.max(0, 1 - Math.pow(Math.sin(t), 2) * 0.35));
+      const z = (Math.random() * 2 - 1) * zThick * rFill;
 
-        // Приблизна нормаль для світла
-        const nx = Math.cos(theta) * (0.55 + 0.45 * v);
-        const ny = -0.78 + 0.42 * v;
-        const nz = Math.sin(theta) * (0.55 + 0.45 * v);
-        const len = Math.hypot(nx, ny, nz) || 1;
+      const x = (hx * rFill) / 18;
+      const y = (hy * rFill) / 18;
+      const nz = z / 7;
 
-        surfPoints.push({
-          x, y, z,
-          nx: nx / len, ny: ny / len, nz: nz / len,
-          v,
-          seed: (iu * 37 + iv * 13) % 97
-        });
-      }
+      const ang = Math.atan2(y, x) + (Math.random() - 0.5) * 0.5;
+      const spd = 0.8 + Math.random() * 2.2;
+
+      pts.push({
+        x, y, z: nz,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 0.4,
+        vz: (Math.random() - 0.5) * 2.0,
+        rFill
+      });
     }
 
-    // Частинки для фінального розльоту
-    const dust = surfPoints.filter((_, idx) => idx % 2 === 0).map(p => {
-      const ang = Math.atan2(p.z, p.x) + (Math.random() - 0.5) * 0.6;
-      const spd = 0.7 + Math.random() * 2.2;
-      return {
-        x: p.x, y: p.y, z: p.z,
-        vx: Math.cos(ang) * spd,
-        vy: -0.6 - Math.random() * 1.4,
-        vz: Math.sin(ang) * spd,
-        v: p.v
-      };
-    });
-
-    const CYCLE = 12.5;
+    const CYCLE = 12;
     let startTime = performance.now();
     window.addEventListener('pointerdown', () => { startTime = performance.now(); });
 
@@ -118,87 +108,64 @@
       const elapsed = (now - startTime) / 1000;
       const t = elapsed % CYCLE;
 
-      const typedCount = Math.min(PHRASE.length, Math.floor(elapsed * 10));
-      typedEl.textContent = PHRASE.slice(0, typedCount);
+      typedEl.textContent = PHRASE.slice(0, Math.min(PHRASE.length, Math.floor(elapsed * 10)));
 
-      // 0..1.6s розкриття, 1.6..8.2s обертання, 8.2..11.2s розпад, 11.2..12.5s пауза перед циклом
-      const bloom = Math.min(1, t / 1.6);
-      const dissolve = t > 8.2 ? Math.min(1, (t - 8.2) / 2.8) : 0;
-      const fadeOut = t > 10.6 ? Math.max(0, 1 - (t - 10.6) / 1.8) : 1;
+      const appear = Math.min(1, t / 1.2);
+      const dissolve = t > 7.8 ? Math.min(1, (t - 7.8) / 2.6) : 0;
+      const fadeOut = t > 10.2 ? Math.max(0, 1 - (t - 10.2) / 1.7) : 1;
 
       ctx.fillStyle = '#070508';
       ctx.fillRect(0, 0, W, H);
 
-      const cell = Math.max(10, Math.min(14, Math.floor(Math.min(W, H) / 36)));
+      const cell = Math.max(10, Math.min(13, Math.floor(Math.min(W, H) / 38)));
       const cols = Math.ceil(W / cell);
       const rows = Math.ceil(H / cell);
 
       const zbuf = new Float32Array(cols * rows).fill(-1e9);
       const lbuf = new Float32Array(cols * rows).fill(0);
 
-      const rotY = t * 0.65;
-      const rotX = 0.52 + Math.sin(t * 0.5) * 0.12;
+      const beat = 1 + 0.08 * Math.pow(Math.abs(Math.sin(t * 2.8)), 6);
+      const rotY = Math.sin(t * 0.7) * 0.65;
       const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
-      const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
 
-      // Напрямок світла (зверху-спереду-зліва)
-      const lx = -0.45, ly = -0.72, lz = 0.52;
-
-      const scale = Math.min(W, H) * 0.44 * (0.55 + 0.45 * bloom);
+      const scale = Math.min(W, H) * 0.42 * (0.6 + 0.4 * appear) * beat;
       const cx = W * 0.5;
-      const cy = H * 0.56;
+      const cy = H * 0.55;
 
-      const src = dissolve > 0.02 ? dust : surfPoints;
-      const spread = dissolve * dissolve * 1.45;
+      const spread = dissolve * dissolve * 1.4;
 
-      for (let i = 0; i < src.length; i++) {
-        const p = src[i];
-        const pulse = 1 + 0.04 * Math.sin(t * 2.6 + p.v * 6);
-
-        let px = p.x * bloom * pulse + (dissolve > 0.02 ? p.vx * spread : 0);
-        let py = p.y * bloom * pulse + (dissolve > 0.02 ? p.vy * spread : 0);
-        let pz = p.z * bloom * pulse + (dissolve > 0.02 ? p.vz * spread : 0);
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i];
+        let px = p.x + (dissolve > 0 ? p.vx * spread : 0);
+        let py = p.y + (dissolve > 0 ? p.vy * spread : 0);
+        let pz = p.z + (dissolve > 0 ? p.vz * spread : 0);
 
         const x1 = px * cosY - pz * sinY;
         const z1 = px * sinY + pz * cosY;
-        const y2 = py * cosX - z1 * sinX;
-        const z2 = py * sinX + z1 * cosX;
 
-        const fov = 2.8;
-        const persp = fov / (fov - z2 * 0.55);
+        const persp = 2.6 / (2.6 - z1 * 0.45);
         const sx = cx + x1 * scale * persp;
-        const sy = cy + y2 * scale * persp;
+        const sy = cy + py * scale * persp;
 
         const col = Math.floor(sx / cell);
         const row = Math.floor(sy / cell);
         if (col < 0 || col >= cols || row < 0 || row >= rows) continue;
 
-        let light = 0.55;
-        if (p.nx !== undefined) {
-          const nx1 = p.nx * cosY - p.nz * sinY;
-          const nz1 = p.nx * sinY + p.nz * cosY;
-          const ny2 = p.ny * cosX - nz1 * sinX;
-          const dot = Math.max(0, nx1 * lx + ny2 * ly + nz1 * lz);
-          light = 0.28 + 0.72 * Math.pow(dot, 0.75) + 0.22 * (1 - p.v);
-        } else {
-          light = 0.65 * (1 - dissolve * 0.7);
-        }
-
+        const light = Math.max(0.15, Math.min(1, 0.45 + z1 * 0.55 + (1 - p.rFill) * 0.25));
         const idx = row * cols + col;
-        if (z2 > zbuf[idx]) {
-          zbuf[idx] = z2;
+        if (z1 > zbuf[idx]) {
+          zbuf[idx] = z1;
           lbuf[idx] = light;
         }
       }
 
-      // Легке світіння позаду центру
-      const glow = ctx.createRadialGradient(cx, cy, 10, cx, cy, Math.min(W, H) * 0.42);
-      glow.addColorStop(0, `rgba(255, 75, 155, ${0.18 * bloom * fadeOut})`);
-      glow.addColorStop(1, 'rgba(255, 75, 155, 0)');
+      const glow = ctx.createRadialGradient(cx, cy, 12, cx, cy, Math.min(W, H) * 0.42);
+      glow.addColorStop(0, `rgba(255, 55, 135, ${0.22 * appear * fadeOut})`);
+      glow.addColorStop(1, 'rgba(255, 55, 135, 0)');
       ctx.fillStyle = glow;
       ctx.fillRect(0, 0, W, H);
 
-      ctx.font = `700 ${Math.floor(cell * 0.98)}px ui-monospace, Menlo, monospace`;
+      ctx.font = `700 ${Math.floor(cell * 0.96)}px ui-monospace, Menlo, monospace`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
 
@@ -208,19 +175,17 @@
           const z = zbuf[r * cols + c];
           if (z < -1e8) continue;
 
-          const light = Math.min(1, lbuf[r * cols + c]);
+          const light = lbuf[r * cols + c];
           const alpha = (0.35 + 0.65 * light) * fadeOut * (1 - dissolve * 0.75);
           if (alpha <= 0.03) continue;
 
-          const usePhrase = dissolve < 0.35 && ((r * 7 + c) % 4 !== 0);
-          const ch = usePhrase
+          const ch = dissolve < 0.35 && ((r + c) % 3 !== 0)
             ? STREAM[(sIdx++) % STREAM.length]
             : RAMPS[Math.min(RAMPS.length - 1, Math.floor(light * RAMPS.length))];
 
-          const hue = 334 + light * 22;
-          const sat = 95;
-          const lum = 44 + light * 42;
-          ctx.fillStyle = `hsla(${hue}, ${sat}%, ${lum}%, ${alpha.toFixed(3)})`;
+          const hue = 335 + light * 20;
+          const lum = 45 + light * 40;
+          ctx.fillStyle = `hsla(${hue}, 96%, ${lum}%, ${alpha.toFixed(3)})`;
           ctx.fillText(ch, (c + 0.5) * cell, (r + 0.5) * cell);
         }
       }
