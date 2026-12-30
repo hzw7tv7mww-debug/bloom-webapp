@@ -1,68 +1,208 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="uk">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Для тебе 🌸</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      min-height: 100vh;
-      display: grid;
-      place-items: center;
-      background: radial-gradient(circle at top, #2a1426, #0b070c 70%);
-      color: #ffd6e7;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    html, body {
+      width: 100%; height: 100%;
+      background: #060608;
       overflow: hidden;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      color: #f6e7ef;
+      touch-action: manipulation;
     }
-    .wrap { text-align: center; padding: 20px; }
-    pre {
-      font-size: clamp(8px, 2.3vw, 15px);
-      line-height: 1.05;
+    canvas { display: block; width: 100vw; height: 100vh; }
+    .hud {
+      position: fixed;
+      top: env(safe-area-inset-top, 14px);
+      left: 0; right: 0;
+      display: flex;
+      justify-content: center;
+      pointer-events: none;
+      padding-top: 18px;
+      font-size: clamp(16px, 4.5vw, 24px);
       letter-spacing: 0.04em;
-      white-space: pre;
-      text-shadow: 0 0 14px rgba(255, 120, 180, 0.55);
+      text-shadow: 0 0 18px rgba(255, 105, 165, 0.45);
     }
-    .caption { margin-top: 14px; font-size: 15px; opacity: 0.9; }
+    .cursor {
+      display: inline-block;
+      width: 2px;
+      height: 1.05em;
+      background: #ff8ec2;
+      margin-left: 3px;
+      animation: blink 0.85s steps(1) infinite;
+      vertical-align: -0.12em;
+    }
+    @keyframes blink { 50% { opacity: 0; } }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <pre id="bloom"></pre>
-    <div class="caption">для тебе 🌸</div>
-  </div>
-  <script>
-    const el = document.getElementById("bloom");
-    const phrase = "длятебе";
-    const rows = 34, cols = 68;
-    let t = 0;
+  <div class="hud"><span id="typed"></span><span class="cursor"></span></div>
+  <canvas id="c"></canvas>
 
-    function render() {
-      let out = "";
-      let k = 0;
-      const scale = 0.82 + 0.18 * Math.sin(t * 1.8);
-      for (let y = 0; y < rows; y++) {
-        for (let x = 0; x < cols; x++) {
-          const nx = (x - cols / 2) / (cols * 0.24) / scale;
-          const ny = (y - rows * 0.46) / (rows * 0.32) / scale;
-          const r = Math.hypot(nx, ny);
-          const theta = Math.atan2(ny, nx);
-          const petals = 0.65 + 0.35 * Math.cos(5 * theta + Math.sin(t) * 0.4);
-          if (r < petals && r > 0.08) {
-            out += phrase[k++ % phrase.length];
-          } else if (Math.abs(x - cols / 2) < 0.7 && y > rows * 0.52 && y < rows * 0.95) {
-            out += "|";
-          } else {
-            out += " ";
-          }
-        }
-        out += "\n";
-      }
-      el.textContent = out;
-      t += 0.08;
-      requestAnimationFrame(render);
+  <script>
+    const canvas = document.getElementById('c');
+    const ctx = canvas.getContext('2d');
+    const typedEl = document.getElementById('typed');
+
+    const PHRASE = 'для тебе: 🌸';
+    const PHRASE_STREAM = 'длятебе🌸';
+    const GLYPHS = '.:-=+*#%@<>/?!~';
+
+    let W = 0, H = 0, dpr = 1;
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = window.innerWidth;
+      H = window.innerHeight;
+      canvas.width = Math.floor(W * dpr);
+      canvas.height = Math.floor(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
-    render();
+    resize();
+    window.addEventListener('resize', resize);
+
+    // Генеруємо хмару точок 3D-квітки (пелюстки + серцевина)
+    const points = [];
+    const PETALS = 6;
+    const SAMPLES = 2600;
+
+    for (let i = 0; i < SAMPLES; i++) {
+      const u = Math.random() * Math.PI * 2;
+      const v = Math.random(); // радіус від центру до краю
+      const layer = Math.floor(Math.random() * 3); // 3 шари пелюсток
+
+      const petalMod = Math.pow(Math.abs(Math.cos(PETALS * 0.5 * u + layer * 0.52)), 0.65);
+      const r = (0.18 + 0.82 * v) * (0.45 + 0.65 * petalMod);
+      const cup = Math.pow(v, 1.55) * (0.55 - layer * 0.14);
+
+      const x = Math.cos(u) * r;
+      const y = Math.sin(u) * r;
+      const z = cup - 0.18 + (Math.random() - 0.5) * 0.08;
+
+      // Напрямок розльоту на фінальній фазі
+      const angle = Math.atan2(y, x) + (Math.random() - 0.5) * 0.7;
+      const speed = 0.6 + Math.random() * 2.4;
+
+      points.push({
+        x, y, z,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 0.4,
+        vz: (Math.random() - 0.5) * 1.8,
+        layer,
+        seed: Math.random() * 100
+      });
+    }
+
+    let startTime = performance.now();
+    function resetAnim() {
+      startTime = performance.now();
+    }
+    window.addEventListener('pointerdown', resetAnim);
+
+    function draw(now) {
+      const t = (now - startTime) / 1000;
+
+      // Друкарський заголовок
+      const charsToShow = Math.min(PHRASE.length, Math.floor(t * 9));
+      typedEl.textContent = PHRASE.slice(0, charsToShow);
+
+      // Фази: 0..6.5s — цвітіння/обертання, 6.5..9.5s — розпад у пил
+      const dissolve = t > 6.5 ? Math.min(1, (t - 6.5) / 2.8) : 0;
+      const bloom = Math.min(1, t / 1.4);
+
+      ctx.fillStyle = '#060608';
+      ctx.fillRect(0, 0, W, H);
+
+      const cell = Math.max(11, Math.min(16, Math.floor(Math.min(W, H) / 34)));
+      const cols = Math.ceil(W / cell);
+      const rows = Math.ceil(H / cell);
+
+      // Z-буфер у клітинках
+      const zbuf = new Float32Array(cols * rows);
+      zbuf.fill(-1e9);
+
+      const rotY = t * 0.55;
+      const rotX = 0.68 + Math.sin(t * 0.45) * 0.14;
+      const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+      const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
+
+      const scale = Math.min(W, H) * 0.34 * (0.75 + 0.25 * bloom);
+      const cx = W * 0.5;
+      const cy = H * 0.55;
+
+      // Проєкція точок
+      const projected = [];
+      for (let i = 0; i < points.length; i++) {
+        const p = points[i];
+        const breath = 1 + 0.06 * Math.sin(t * 2.4 + p.seed);
+
+        let px = p.x * breath * bloom;
+        let py = p.y * breath * bloom;
+        let pz = p.z * bloom;
+
+        if (dissolve > 0) {
+          const e = dissolve * dissolve;
+          px += p.vx * e * 1.4;
+          py += p.vy * e * 1.4;
+          pz += p.vz * e * 1.4;
+        }
+
+        // Обертання Y
+        const x1 = px * cosY - pz * sinY;
+        const z1 = px * sinY + pz * cosY;
+        // Обертання X
+        const y2 = py * cosX - z1 * sinX;
+        const z2 = py * sinX + z1 * cosX;
+
+        const fov = 2.6;
+        const persp = fov / (fov - z2);
+        const sx = cx + x1 * scale * persp;
+        const sy = cy + y2 * scale * persp;
+
+        const col = Math.floor(sx / cell);
+        const row = Math.floor(sy / cell);
+        if (col < 0 || col >= cols || row < 0 || row >= rows) continue;
+
+        const idx = row * cols + col;
+        if (z2 > zbuf[idx]) {
+          zbuf[idx] = z2;
+        }
+        projected.push({ col, row, z: z2, layer: p.layer, i });
+      }
+
+      ctx.font = `600 ${Math.floor(cell * 0.92)}px ui-monospace, Menlo, monospace`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      let streamIdx = 0;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const z = zbuf[r * cols + c];
+          if (z < -1e8) continue;
+
+          const norm = Math.max(0, Math.min(1, (z + 0.9) / 1.8));
+          const alpha = (0.28 + 0.72 * norm) * (1 - dissolve * 0.92);
+          if (alpha <= 0.03) continue;
+
+          const useText = dissolve < 0.45 && (c + r) % 3 !== 0;
+          const ch = useText
+            ? PHRASE_STREAM[(streamIdx++) % PHRASE_STREAM.length]
+            : GLYPHS[Math.floor(norm * (GLYPHS.length - 1))];
+
+          const hue = 336 + norm * 18;
+          const light = 36 + norm * 42;
+          ctx.fillStyle = `hsla(${hue}, 92%, ${light}%, ${alpha.toFixed(3)})`;
+          ctx.fillText(ch, (c + 0.5) * cell, (r + 0.5) * cell);
+        }
+      }
+
+      requestAnimationFrame(draw);
+    }
+
+    requestAnimationFrame(draw);
   </script>
 </body>
 </html>
